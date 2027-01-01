@@ -36,10 +36,24 @@ public class BloomFilter {
 
     public int getIndex(String key, int i) {
 
-        int hash1 = key.hashCode();
-        int hash2 = key.length() * 31 + 17;
+    int hash1 = key.hashCode();
 
-        return Math.floorMod(hash1 + i * hash2, size);
+    int hash2 = 0x811c9dc5;
+
+    for (int j = 0; j < key.length(); j++) {
+        hash2 = hash2 ^ key.charAt(j);
+        hash2 = hash2 * 0x01000193;
+    }
+
+    if (hash2 == 0) {
+        hash2 = 1;
+    }
+
+    return Math.floorMod(hash1 + i * hash2, size);
+}
+    // Count the number of bits set to 1
+    public int getSetBits() {
+        return bits.cardinality();
     }
 
     public static void main(String[] args) {

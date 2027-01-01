@@ -3,61 +3,133 @@ public class Main {
 
     public static void main(String[] args) {
 
-        HashSetBaseline hash = new HashSetBaseline();
-        BloomFilter bloom = new BloomFilter(1000, 4);
+        int totalInserted = 10000;
+        int totalTests = 10000;
+        int trials = 5;
 
-        String[] emails = {
-            "divya@gmail.com",
-            "abc@gmail.com",
-            "divya@gmail.com",
-            "xyz@gmail.com"
-        };
+        long totalHashInsert = 0;
+        long totalBloomInsert = 0;
+        long totalHashSearch = 0;
+        long totalBloomSearch = 0;
 
-        String[] internships = {
-            "AMAZON101",
-            "AMAZON101",
-            "AMAZON101",
-            "GOOGLE101"
-        };
+        int totalFalsePositives = 0;
 
-        System.out.println("---- APPLICATION TESTING ----");
+        for (int t = 0; t < trials; t++) {
 
-        for (int i = 0; i < emails.length; i++) {
+            HashSetBaseline hash = new HashSetBaseline();
+            BloomFilter bloom = new BloomFilter(95860, 7);
 
-            String key = emails[i].toLowerCase() + "_"
-                       + internships[i].toUpperCase();
+            // INSERTION
 
-            boolean hashDuplicate =
-                !hash.addApplication(emails[i], internships[i]);
+            long start = System.nanoTime();
 
-            boolean bloomDuplicate = bloom.mightContain(key);
+            for (int i = 0; i < totalInserted; i++) {
 
-            bloom.add(key);
+                String email = "student" + i + "@gmail.com";
+                hash.addApplication(email, "AMAZON101");
+            }
 
-            System.out.println("Application: " + key);
-            System.out.println("HashSet Duplicate: " + hashDuplicate);
-            System.out.println("Bloom Filter Possibly Present: " + bloomDuplicate);
-            System.out.println("--------------------------------");
-        }
+            totalHashInsert += System.nanoTime() - start;
 
-        System.out.println("\n---- FALSE POSITIVE TESTING ----");
+            start = System.nanoTime();
 
-        int falsePositives = 0;
-        int totalTests = 1000;
+            for (int i = 0; i < totalInserted; i++) {
 
-        for (int i = 0; i < totalTests; i++) {
+                String email = "student" + i + "@gmail.com";
+                String key = email + "_AMAZON101";
 
-            String key = "test" + i + "@gmail.com_AMAZON101";
+                bloom.add(key);
+            }
 
-            if (bloom.mightContain(key)) {
-                falsePositives++;
+            totalBloomInsert += System.nanoTime() - start;
+
+
+            // SEARCHING
+
+            start = System.nanoTime();
+
+            for (int i = 0; i < totalTests; i++) {
+
+                String email = "student" + i + "@gmail.com";
+                hash.checkApplication(email, "AMAZON101");
+            }
+
+            totalHashSearch += System.nanoTime() - start;
+
+            start = System.nanoTime();
+
+            for (int i = 0; i < totalTests; i++) {
+
+                String email = "student" + i + "@gmail.com";
+                String key = email + "_AMAZON101";
+
+                bloom.mightContain(key);
+            }
+
+            totalBloomSearch += System.nanoTime() - start;
+
+
+            // FALSE POSITIVE TESTING
+
+            for (int i = 0; i < totalTests; i++) {
+
+                String email = "test" + i + "@gmail.com";
+                String key = email + "_AMAZON101";
+
+                boolean bloomResult = bloom.mightContain(key);
+                boolean hashResult = hash.checkApplication(email, "AMAZON101");
+
+                if (bloomResult && !hashResult) {
+                    totalFalsePositives++;
+                }
             }
         }
 
-        double rate = (falsePositives * 100.0) / totalTests;
+        // AVERAGES
 
-        System.out.println("Total test applications: " + totalTests);
-        System.out.println("False positives: " + falsePositives);
-        System.out.println("False positive rate: " + rate + "%");
+        double avgHashInsert =
+            totalHashInsert / (trials * 1_000_000.0);
+
+        double avgBloomInsert =
+            totalBloomInsert / (trials * 1_000_000.0);
+
+        double avgHashSearch =
+            totalHashSearch / (trials * 1_000_000.0);
+
+        double avgBloomSearch =
+            totalBloomSearch / (trials * 1_000_000.0);
+
+        double falsePositiveRate =
+            (totalFalsePositives * 100.0) / (trials * totalTests);
+
+
+        // RESULTS
+
+        System.out.println("========== BENCHMARK RESULTS ==========");
+
+        System.out.println("Trials: " + trials);
+
+        System.out.println("\n--- AVERAGE INSERTION TIME ---");
+        System.out.println("HashSet: " + avgHashInsert + " ms");
+        System.out.println("Bloom Filter: " + avgBloomInsert + " ms");
+
+        System.out.println("\n--- AVERAGE SEARCH TIME ---");
+        System.out.println("HashSet: " + avgHashSearch + " ms");
+        System.out.println("Bloom Filter: " + avgBloomSearch + " ms");
+
+        System.out.println("\n--- MEMORY ---");
+        System.out.println("Bloom Filter bit array: "
+            + (95860 / 8.0) + " bytes");
+
+        System.out.println("HashSet memory: Not measured yet.");
+
+        System.out.println("\n--- ACCURACY ---");
+        System.out.println("Total absent applications tested: "
+            + (trials * totalTests));
+
+        System.out.println("False positives: " + totalFalsePositives);
+        System.out.println("False positive rate: " + falsePositiveRate + "%");
+
+        System.out.println("=======================================");
     }
 }
