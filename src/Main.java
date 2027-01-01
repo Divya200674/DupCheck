@@ -14,26 +14,51 @@ public class Main {
 
         int totalFalsePositives = 0;
 
-        // MEMORY VARIABLES
-        long hashMemory = 0;
-        long bloomMemory = 0;
+        // JVM WARM-UP
+        HashSetBaseline warmHash = new HashSetBaseline();
+        BloomFilter warmBloom = new BloomFilter(95860, 7);
+
+        for (int i = 0; i < totalInserted; i++) {
+
+            String email = "student" + i + "@gmail.com";
+
+            warmHash.addApplication(email, "AMAZON101");
+
+            String key = email + "_AMAZON101";
+            warmBloom.add(key);
+        }
+
+        for (int i = 0; i < totalTests; i++) {
+
+            String email = "student" + i + "@gmail.com";
+
+            warmHash.checkApplication(email, "AMAZON101");
+
+            String key = email + "_AMAZON101";
+            warmBloom.mightContain(key);
+        }
+
+        // ACTUAL BENCHMARK
 
         for (int t = 0; t < trials; t++) {
 
             HashSetBaseline hash = new HashSetBaseline();
             BloomFilter bloom = new BloomFilter(95860, 7);
 
-            // INSERTION
+            // HASHSET INSERTION
 
             long start = System.nanoTime();
 
             for (int i = 0; i < totalInserted; i++) {
 
                 String email = "student" + i + "@gmail.com";
+
                 hash.addApplication(email, "AMAZON101");
             }
 
             totalHashInsert += System.nanoTime() - start;
+
+            // BLOOM FILTER INSERTION
 
             start = System.nanoTime();
 
@@ -47,18 +72,20 @@ public class Main {
 
             totalBloomInsert += System.nanoTime() - start;
 
-
-            // SEARCHING
+            // HASHSET SEARCH
 
             start = System.nanoTime();
 
             for (int i = 0; i < totalTests; i++) {
 
                 String email = "student" + i + "@gmail.com";
+
                 hash.checkApplication(email, "AMAZON101");
             }
 
             totalHashSearch += System.nanoTime() - start;
+
+            // BLOOM FILTER SEARCH
 
             start = System.nanoTime();
 
@@ -72,7 +99,6 @@ public class Main {
 
             totalBloomSearch += System.nanoTime() - start;
 
-
             // FALSE POSITIVE TESTING
 
             for (int i = 0; i < totalTests; i++) {
@@ -81,6 +107,7 @@ public class Main {
                 String key = email + "_AMAZON101";
 
                 boolean bloomResult = bloom.mightContain(key);
+
                 boolean hashResult =
                     hash.checkApplication(email, "AMAZON101");
 
@@ -88,38 +115,7 @@ public class Main {
                     totalFalsePositives++;
                 }
             }
-
-            // MEMORY MEASUREMENT
-            // Approximate used heap after inserting data
-
-            Runtime runtime = Runtime.getRuntime();
-
-            System.gc();
-
-            long usedMemory =
-                runtime.totalMemory() - runtime.freeMemory();
-
-            hashMemory += usedMemory;
-
-            // Create fresh Bloom Filter for memory measurement
-            BloomFilter memoryBloom = new BloomFilter(95860, 7);
-
-            for (int i = 0; i < totalInserted; i++) {
-
-                String email = "student" + i + "@gmail.com";
-                String key = email + "_AMAZON101";
-
-                memoryBloom.add(key);
-            }
-
-            System.gc();
-
-            usedMemory =
-                runtime.totalMemory() - runtime.freeMemory();
-
-            bloomMemory += usedMemory;
         }
-
 
         // AVERAGES
 
@@ -134,7 +130,6 @@ public class Main {
 
         double avgBloomSearch =
             totalBloomSearch / (trials * 1_000_000.0);
-
 
         // THROUGHPUT
 
@@ -154,25 +149,18 @@ public class Main {
             (totalTests * 1_000_000_000.0) /
             (totalBloomSearch / (double) trials);
 
-
         // FALSE POSITIVE RATE
 
         double falsePositiveRate =
             (totalFalsePositives * 100.0) /
             (trials * totalTests);
 
-
-        // AVERAGE MEMORY
-
-        double avgHashMemory = hashMemory / (double) trials;
-        double avgBloomMemory = bloomMemory / (double) trials;
-
-
         // RESULTS
 
         System.out.println("========== BENCHMARK RESULTS ==========");
 
         System.out.println("Trials: " + trials);
+        System.out.println("Inserted applications per trial: " + totalInserted);
 
         System.out.println("\n--- AVERAGE INSERTION TIME ---");
         System.out.println("HashSet: " + avgHashInsert + " ms");
@@ -183,6 +171,7 @@ public class Main {
         System.out.println("Bloom Filter: " + avgBloomSearch + " ms");
 
         System.out.println("\n--- THROUGHPUT ---");
+
         System.out.println("HashSet Insertion: "
             + hashInsertThroughput + " operations/second");
 
@@ -196,16 +185,14 @@ public class Main {
             + bloomSearchThroughput + " operations/second");
 
         System.out.println("\n--- MEMORY ---");
-        System.out.println("HashSet approximate memory: "
-            + avgHashMemory + " bytes");
 
-        System.out.println("Bloom Filter approximate memory: "
-            + avgBloomMemory + " bytes");
-
-        System.out.println("Bloom Filter bit array only: "
+        System.out.println("Bloom Filter theoretical bit storage: "
             + (95860 / 8.0) + " bytes");
 
+        System.out.println("Note: HashSet memory is not measured here.");
+
         System.out.println("\n--- ACCURACY ---");
+
         System.out.println("Total absent applications tested: "
             + (trials * totalTests));
 
