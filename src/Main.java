@@ -1,4 +1,6 @@
 
+import java.util.HashSet;
+
 public class Main {
 
     public static void main(String[] args) {
@@ -14,27 +16,31 @@ public class Main {
 
         int totalFalsePositives = 0;
 
-        // JVM WARM-UP
-        HashSetBaseline warmHash = new HashSetBaseline();
-        BloomFilter warmBloom = new BloomFilter(95860, 7);
+        // PREPARE COMMON INPUT DATA
+
+        String[] insertedKeys = new String[totalInserted];
+        String[] absentKeys = new String[totalTests];
 
         for (int i = 0; i < totalInserted; i++) {
-
-            String email = "student" + i + "@gmail.com";
-
-            warmHash.addApplication(email, "AMAZON101");
-
-            String key = email + "_AMAZON101";
-            warmBloom.add(key);
+            insertedKeys[i] = "student" + i + "@gmail.com_AMAZON101";
         }
 
         for (int i = 0; i < totalTests; i++) {
+            absentKeys[i] = "test" + i + "@gmail.com_AMAZON101";
+        }
 
-            String email = "student" + i + "@gmail.com";
+        // JVM WARM-UP
 
-            warmHash.checkApplication(email, "AMAZON101");
+        HashSet<String> warmHash = new HashSet<>();
+        BloomFilter warmBloom = new BloomFilter(95860, 7);
 
-            String key = email + "_AMAZON101";
+        for (String key : insertedKeys) {
+            warmHash.add(key);
+            warmBloom.add(key);
+        }
+
+        for (String key : insertedKeys) {
+            warmHash.contains(key);
             warmBloom.mightContain(key);
         }
 
@@ -42,18 +48,15 @@ public class Main {
 
         for (int t = 0; t < trials; t++) {
 
-            HashSetBaseline hash = new HashSetBaseline();
+            HashSet<String> hash = new HashSet<>();
             BloomFilter bloom = new BloomFilter(95860, 7);
 
             // HASHSET INSERTION
 
             long start = System.nanoTime();
 
-            for (int i = 0; i < totalInserted; i++) {
-
-                String email = "student" + i + "@gmail.com";
-
-                hash.addApplication(email, "AMAZON101");
+            for (String key : insertedKeys) {
+                hash.add(key);
             }
 
             totalHashInsert += System.nanoTime() - start;
@@ -62,11 +65,7 @@ public class Main {
 
             start = System.nanoTime();
 
-            for (int i = 0; i < totalInserted; i++) {
-
-                String email = "student" + i + "@gmail.com";
-                String key = email + "_AMAZON101";
-
+            for (String key : insertedKeys) {
                 bloom.add(key);
             }
 
@@ -76,11 +75,8 @@ public class Main {
 
             start = System.nanoTime();
 
-            for (int i = 0; i < totalTests; i++) {
-
-                String email = "student" + i + "@gmail.com";
-
-                hash.checkApplication(email, "AMAZON101");
+            for (String key : insertedKeys) {
+                hash.contains(key);
             }
 
             totalHashSearch += System.nanoTime() - start;
@@ -89,11 +85,7 @@ public class Main {
 
             start = System.nanoTime();
 
-            for (int i = 0; i < totalTests; i++) {
-
-                String email = "student" + i + "@gmail.com";
-                String key = email + "_AMAZON101";
-
+            for (String key : insertedKeys) {
                 bloom.mightContain(key);
             }
 
@@ -101,15 +93,10 @@ public class Main {
 
             // FALSE POSITIVE TESTING
 
-            for (int i = 0; i < totalTests; i++) {
-
-                String email = "test" + i + "@gmail.com";
-                String key = email + "_AMAZON101";
+            for (String key : absentKeys) {
 
                 boolean bloomResult = bloom.mightContain(key);
-
-                boolean hashResult =
-                    hash.checkApplication(email, "AMAZON101");
+                boolean hashResult = hash.contains(key);
 
                 if (bloomResult && !hashResult) {
                     totalFalsePositives++;
@@ -189,7 +176,7 @@ public class Main {
         System.out.println("Bloom Filter theoretical bit storage: "
             + (95860 / 8.0) + " bytes");
 
-        System.out.println("Note: HashSet memory is not measured here.");
+        System.out.println("HashSet memory: Not measured");
 
         System.out.println("\n--- ACCURACY ---");
 
