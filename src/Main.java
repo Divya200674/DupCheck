@@ -14,6 +14,10 @@ public class Main {
 
         int totalFalsePositives = 0;
 
+        // MEMORY VARIABLES
+        long hashMemory = 0;
+        long bloomMemory = 0;
+
         for (int t = 0; t < trials; t++) {
 
             HashSetBaseline hash = new HashSetBaseline();
@@ -77,13 +81,45 @@ public class Main {
                 String key = email + "_AMAZON101";
 
                 boolean bloomResult = bloom.mightContain(key);
-                boolean hashResult = hash.checkApplication(email, "AMAZON101");
+                boolean hashResult =
+                    hash.checkApplication(email, "AMAZON101");
 
                 if (bloomResult && !hashResult) {
                     totalFalsePositives++;
                 }
             }
+
+            // MEMORY MEASUREMENT
+            // Approximate used heap after inserting data
+
+            Runtime runtime = Runtime.getRuntime();
+
+            System.gc();
+
+            long usedMemory =
+                runtime.totalMemory() - runtime.freeMemory();
+
+            hashMemory += usedMemory;
+
+            // Create fresh Bloom Filter for memory measurement
+            BloomFilter memoryBloom = new BloomFilter(95860, 7);
+
+            for (int i = 0; i < totalInserted; i++) {
+
+                String email = "student" + i + "@gmail.com";
+                String key = email + "_AMAZON101";
+
+                memoryBloom.add(key);
+            }
+
+            System.gc();
+
+            usedMemory =
+                runtime.totalMemory() - runtime.freeMemory();
+
+            bloomMemory += usedMemory;
         }
+
 
         // AVERAGES
 
@@ -99,8 +135,37 @@ public class Main {
         double avgBloomSearch =
             totalBloomSearch / (trials * 1_000_000.0);
 
+
+        // THROUGHPUT
+
+        double hashInsertThroughput =
+            (totalInserted * 1_000_000_000.0) /
+            (totalHashInsert / (double) trials);
+
+        double bloomInsertThroughput =
+            (totalInserted * 1_000_000_000.0) /
+            (totalBloomInsert / (double) trials);
+
+        double hashSearchThroughput =
+            (totalTests * 1_000_000_000.0) /
+            (totalHashSearch / (double) trials);
+
+        double bloomSearchThroughput =
+            (totalTests * 1_000_000_000.0) /
+            (totalBloomSearch / (double) trials);
+
+
+        // FALSE POSITIVE RATE
+
         double falsePositiveRate =
-            (totalFalsePositives * 100.0) / (trials * totalTests);
+            (totalFalsePositives * 100.0) /
+            (trials * totalTests);
+
+
+        // AVERAGE MEMORY
+
+        double avgHashMemory = hashMemory / (double) trials;
+        double avgBloomMemory = bloomMemory / (double) trials;
 
 
         // RESULTS
@@ -117,18 +182,37 @@ public class Main {
         System.out.println("HashSet: " + avgHashSearch + " ms");
         System.out.println("Bloom Filter: " + avgBloomSearch + " ms");
 
-        System.out.println("\n--- MEMORY ---");
-        System.out.println("Bloom Filter bit array: "
-            + (95860 / 8.0) + " bytes");
+        System.out.println("\n--- THROUGHPUT ---");
+        System.out.println("HashSet Insertion: "
+            + hashInsertThroughput + " operations/second");
 
-        System.out.println("HashSet memory: Not measured yet.");
+        System.out.println("Bloom Filter Insertion: "
+            + bloomInsertThroughput + " operations/second");
+
+        System.out.println("HashSet Search: "
+            + hashSearchThroughput + " operations/second");
+
+        System.out.println("Bloom Filter Search: "
+            + bloomSearchThroughput + " operations/second");
+
+        System.out.println("\n--- MEMORY ---");
+        System.out.println("HashSet approximate memory: "
+            + avgHashMemory + " bytes");
+
+        System.out.println("Bloom Filter approximate memory: "
+            + avgBloomMemory + " bytes");
+
+        System.out.println("Bloom Filter bit array only: "
+            + (95860 / 8.0) + " bytes");
 
         System.out.println("\n--- ACCURACY ---");
         System.out.println("Total absent applications tested: "
             + (trials * totalTests));
 
         System.out.println("False positives: " + totalFalsePositives);
-        System.out.println("False positive rate: " + falsePositiveRate + "%");
+
+        System.out.println("False positive rate: "
+            + falsePositiveRate + "%");
 
         System.out.println("=======================================");
     }
